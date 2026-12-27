@@ -1,0 +1,22 @@
+name: Catalog and video checks
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 12 * * 1'
+  push:
+    branches: [main]
+    paths: ['catalog.json', 'discovery.js', 'app.js', 'verify.cjs', '.github/workflows/video-check.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check scripts
+        run: node --check app.js && node --check discovery.js
+      - name: Test recommendations and check public YouTube metadata
+        run: node verify.cjs --online
