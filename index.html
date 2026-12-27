@@ -54,6 +54,15 @@ header .language {white-space:nowrap;font-size:13px;width:39px}
 @media(max-width:350px){header .language{font-size:12px;width:36px}.logo{font-size:20px}}
 @media(max-width:370px){.logo{font-size:22px}header button{width:35px}.cta{font-size:16px}}
 @media(max-height:730px){h1{margin:1svh 0}footer{margin:0}.grid{width:min(100%,51svh);min-width:min(100%,268px)}main{padding-block:6px}}
+.intro,.meta,.services{text-align:center;color:#75554d;font:14px/1.5 sans-serif;word-break:keep-all}
+.meta{font-size:12px}.line+.meta{text-align:left;margin-top:6px}
+.cover:not(.photo){background:radial-gradient(circle at var(--x) 32%,#fff9e9 0 7%,transparent 7.5%),linear-gradient(155deg,#fff7ed,var(--tone) 65%,#ffeddd)}
+.cover:not(.photo)::before{background:repeating-radial-gradient(ellipse 85% 65% at var(--x) 120%,transparent 0 7%,#88555842 7.3% 7.7%,transparent 8% 10%)}
+.cover b{background:#56273caa}
+#info .start,#share{display:inline-block;width:50%;font:600 14px sans-serif;text-align:center;padding:15px 0;color:#85364b}
+.services{font-size:12px;margin:15px auto}
+.services nav{display:flex;justify-content:space-evenly}
+.services a{padding:10px 0;color:#85364b;font:600 13px sans-serif}
 </style>
 <main id="app">
 <header>
@@ -71,5 +80,6 @@ header .language {white-space:nowrap;font-size:13px;width:39px}
 <section id="rows"></section>
 </main>
 <script src="discovery.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=4"></script>
 </html>
+
