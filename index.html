@@ -63,6 +63,22 @@ header .language {white-space:nowrap;font-size:13px;width:39px}
 .services{font-size:12px;margin:15px auto}
 .services nav{display:flex;justify-content:space-evenly}
 .services a{padding:10px 0;color:#85364b;font:600 13px sans-serif}
+footer{flex-wrap:wrap}#calendar{color:#883b4d}
+dialog{width:min(92vw,430px);max-height:92dvh;border:0;border-radius:24px;color:#492932;background:#fffbf6;padding:18px;font:16px sans-serif}
+dialog::backdrop{background:#38202a66;backdrop-filter:blur(5px)}
+dialog .line button{font-size:26px;width:44px;height:44px}
+dialog label{display:block;margin-top:12px}dialog p{font-size:13px}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;margin:10px 0 18px}
+.days button{aspect-ratio:1;border-radius:50%;font:14px sans-serif}
+.days [aria-pressed=true]{box-shadow:inset 0 0 0 1px #97394c}
+dialog button:disabled{opacity:.48}
+.entry{display:block;text-align:left;width:100%;border-top:1px solid #eaded7;padding:12px 0;line-height:1.5}
+.entry small,[data-action=erase]{color:#90475b}
+[data-action=erase]{padding:14px 0;font-size:13px}
+#art canvas{display:block;width:min(100%,33vh);margin:12px auto;border-radius:16px}
+.actions{display:flex;gap:8px;justify-content:center;margin-top:10px}
+.actions>*{flex:1;border-radius:16px;color:#81394a;background:#ad525911;padding:12px 6px;font:600 14px sans-serif;text-align:center;text-decoration:none}
+.actions small{display:block;font:11px sans-serif;margin-top:4px}
 </style>
 <main id="app">
 <header>
@@ -79,7 +95,9 @@ header .language {white-space:nowrap;font-size:13px;width:39px}
 </section>
 <section id="rows"></section>
 </main>
+<dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
 <script src="discovery.js"></script>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </html>
+
 

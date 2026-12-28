@@ -44,6 +44,45 @@ for (const [mood,[theme]] of catalog.moods.entries()) {
     }
   }
 }
+
+// Exercise presentation and local storage without fetching media.
+const values=new Map(), elements={};
+const canvasContext=new Proxy({},{get:()=>()=>({addColorStop(){}})});
+const env={...logic,assert,catalogData:catalog,videos,URL,URLSearchParams,
+  history:{},window:{},document:{
+    getElementById(id){return elements[id]??={addEventListener(){},showModal(){}};},
+    createElement(){return {getContext:()=>canvasContext};}
+  },
+  localStorage:{getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)}
+};
+vm.runInNewContext(fs.readFileSync('discovery.js','utf8')+'\n'+fs.readFileSync('app.js','utf8').replace(/initialize\(\);\s*$/, '')+`
+catalog=catalogData;
+tracks=unpack(catalog);
+for(const [id,[video]] of Object.entries(recordings)){
+  assert.match(video,/^[a-zA-Z0-9_-]{11}$/);
+  alternate=true;
+  assert.equal(performanceOf(tracks[id]).video,video);
+  assert.equal(performanceOf(tracks[id]).start,0);
+  alternate=false;
+  assert.equal(performanceOf(tracks[id]),tracks[id]);
+  videos.add(video);
+}
+for(english of [false,true]) for(const t of tracks){
+  const card=storyCanvas(t,catalog.moods[t.id%48]);
+  assert.equal(card.width,1080);
+  assert.equal(card.height,1920);
+}
+rememberMood(3,68);
+assert.equal(read(journalKey,null),null);
+writeJournal(journalKey+'.enabled',true);
+rememberMood(3,68);rememberMood(3,68);rememberMood(5,33);
+assert.equal(read(journalKey,{})[dateKey(new Date())].length,2);
+month=new Date(2024,1,1);calendar();
+assert.match(dialog.innerHTML,/2024-02-29/);
+assert.doesNotMatch(dialog.innerHTML,/2024-02-30/);
+writeJournal(journalKey,{});
+assert.equal(Object.keys(read(journalKey,null)).length,0);
+`,env);
 console.log('Validated',tracks.length,'tracks,',videos.size,'videos and 48 moods across 31 days.');
 
 async function checkMetadata() {
@@ -63,7 +102,7 @@ async function checkMetadata() {
   }
   if (failures.length) {
     const report = failures.map(([id,error])=>{
-      const affected = tracks.filter(t=>t.video===id).map(t=>t.en);
+      const affected = tracks.filter(t=>t.video===id || vm.runInNewContext('recordings',env)[t.id]?.[0]===id).map(t=>t.en);
       return '- '+id+' ('+error+') — '+affected.join(', ');
     }).join('\n');
     console.error(report);
@@ -73,3 +112,4 @@ async function checkMetadata() {
   }
 }
 if (process.argv.includes('--online')) checkMetadata();
+
