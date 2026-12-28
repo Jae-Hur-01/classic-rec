@@ -1,4 +1,8 @@
-<!doctype html><html lang=ko><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>classic.rec · 오늘의 클래식</title>
+<!doctype html><html lang=ko><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name="theme-color" content="#fff7ed">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<title>classic.rec · 오늘의 클래식</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#ede3dc;color:#36211d;font-family:Georgia,"Noto Serif KR","Nanum Myeongjo",serif}button,a{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-decoration:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}button:active,a:active{opacity:.7}svg{width:24px;height:24px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
 main{max-width:480px;margin:auto;min-height:100svh;background:radial-gradient(ellipse at 50% 28%,var(--wash,#fff7ed),transparent 67%),#fffaf5;padding:12px 5% 24px;overflow:hidden;position:relative;isolation:isolate}
@@ -98,6 +102,16 @@ dialog button:disabled{opacity:.48}
 <dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
 <script src="discovery.js"></script>
 <script src="app.js?v=5"></script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(error => {
+      console.warn('Could not register the service worker.', error);
+    });
+  });
+}
+</script>
 </html>
+
 
 
