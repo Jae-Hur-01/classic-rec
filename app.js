@@ -242,6 +242,7 @@ function picks(mood, refresh = false) {
 
 function navigate(next, replace = false) {
   stopPlayer();
+  alternate=false;
   view = next;
   history[replace ? 'replaceState' : 'pushState'](view, '',view.screen==='music' && tracks[view.id] ? pieceURL(view) : location.pathname);
   render();
@@ -250,6 +251,7 @@ function navigate(next, replace = false) {
 
 function choose(mood, refresh = false) {
   const ids = picks(mood, refresh);
+  rememberMood(mood,ids[0]);
   navigate({screen:'music', mood, ids, id:ids[0]}, refresh);
 }
 
@@ -278,7 +280,7 @@ function pieceURL(state) {
 }
 async function share() {
   const url = pieceURL(view);
-  const track = tracks[view.id];
+  const track = performanceOf(tracks[view.id]);
   const text = [get('heading').textContent,label(track),title(track)].slice(view.mood==null?1:0).join(' · ');
   try {
     if (navigator.share) return await navigator.share({title:'classic.rec',text,url});
@@ -305,7 +307,7 @@ function renderHome() {
     '<button class="orb" data-mood="'+(offset+i)+'" style="--c:'+colors[theme]+'">'+
     tr(ko,en).split('/').map(line=>'<span>'+line+'</span>').join(' ')+'</button>');
   get('content').innerHTML = '<div class="intro">'+tr('기분을 고르면, 어울리는 클래식 세 곡을 골라드려요.','Pick a mood for three classical pieces.')+'</div><div class="grid">'+bubbles.join('')+'</div><footer><button id="moods">'+
-    shuffle+' '+tr('다른 기분 보기','More moods')+'</button></footer>';
+    shuffle+' '+tr('다른 기분 보기','More moods')+'</button><button id="calendar">'+tr('감정 달력','Calendar')+'</button></footer>';
 }
 
 function watch(track, seconds) {
@@ -316,17 +318,20 @@ function playLink(track, seconds, css, text) {
 }
 function renderDetail(track, theme) {
   get('detail').hidden = false;
+  const original=track;
+  track=performanceOf(track);
   const offset = track.highlight - track.start;
   const time = Math.floor(offset/60)+':'+String(offset%60).padStart(2,'0');
   const note = originalNotes[track.id];
-  const meta = [track.end ? clock(track.end-track.start) : '', artists[track.id]].filter(Boolean).join(' · ');
+  const meta = [track.end ? clock(track.end-track.start) : '', alternate?recordings[track.id][1]:artists[track.id]].filter(Boolean).join(' · ');
   const preview = pendingFrame ? '' : playLink(track,track.start,'preview',cover(track));
   get('info').innerHTML = preview+'<div class="line"><div>'+label(track)+'<h2>'+title(track)+'</h2></div>'+
     like(track)+'</div><div class="meta">'+meta+'</div><p>'+tr(...note)+'</p>'+
-    playLink(track,track.highlight,'cta','▶ '+tr('하이라이트 듣기','Play highlight')+' <small>'+tr('곡 '+time,'Piece '+time)+'</small>')+
-    playLink(track,track.start,'start',tr('처음부터 듣기','Play from the start'))+
+    (alternate ? playLink(track,0,'cta',tr('▶ 다른 연주 다시 듣기','▶ Replay version')) : playLink(track,track.highlight,'cta','▶ '+tr('하이라이트 듣기','Play highlight')+' <small>'+tr('곡 '+time,'Piece '+time)+'</small>'))+
+    playLink(original,original.start,'start',alternate?tr('원래 연주 듣기','Original version'):tr('처음부터 듣기','Play from the start'))+
     '<button id="share">'+tr('이 곡 공유하기','Share this piece')+'</button>'+
-    (track.start?'<div class="meta">'+tr('모음집에서 하이라이트','Highlight in compilation')+' · YouTube '+clock(track.highlight)+'</div>':'')+alternatives(track);
+    (track.start?'<div class="meta">'+tr('모음집에서 하이라이트','Highlight in compilation')+' · YouTube '+clock(track.highlight)+'</div>':'')+'<div class="actions"><button id="story">'+tr('스토리 카드','Story card')+'</button>'+
+    (recordings[track.id]&&!alternate?'<button id="version">'+tr('다른 연주 듣기','Another recording')+'<small>'+recordings[track.id][1]+'</small></button>':'')+'</div>'+alternatives(track);
   if (pendingFrame) {
     get('external').textContent = tr('YouTube에서 열기 ↗','Open in YouTube ↗');
     pendingFrame.title = title(track)+' · YouTube';
@@ -386,13 +391,13 @@ function showFailure() {
   const next = view.ids?.find(id=>id!==view.id && !unavailable().has(tracks[id].video));
   get('status').innerHTML = tr('재생이 안 되나요?','Having trouble playing?')+' '+
     (next !== undefined ? '<button data-select="'+next+'">'+tr('다음 추천곡 보기 →','Try another piece →')+'</button>' :
-    '<a target="_blank" rel="noopener" href="'+watch(tracks[view.id],playingFrom)+'">'+tr('YouTube에서 열기 ↗','Open in YouTube ↗')+'</a>');
+    '<a target="_blank" rel="noopener" href="'+watch(performanceOf(tracks[view.id]),playingFrom)+'">'+tr('YouTube에서 열기 ↗','Open in YouTube ↗')+'</a>');
 }
 
 function observePlayer() {
   if (!pendingFrame || currentPlayer || !window.YT?.Player) return;
   const frame = pendingFrame;
-  const track = tracks[view.id];
+  const track = performanceOf(tracks[view.id]);
   currentPlayer = new YT.Player(frame, {events:{
     onReady(event) {
       if(frame!==pendingFrame || track.end) return;
@@ -404,6 +409,7 @@ function observePlayer() {
       clearTimeout(loadingTimer);
       failure = false;
       get('status').textContent = '';
+      rememberMood(view.mood,track.id);
       recent[track.id] = localDay();
       save('classicRec.recent',recent);
       delete blocked[track.video];
@@ -425,7 +431,7 @@ window.onYouTubeIframeAPIReady = observePlayer;
 
 function play(seconds) {
   stopPlayer();
-  const track = tracks[view.id];
+  const track = performanceOf(tracks[view.id]);
   playingFrom = seconds;
   const params = new URLSearchParams({
     origin:location.origin, autoplay:1, playsinline:1, enablejsapi:1, start:seconds
@@ -466,10 +472,17 @@ get('app').addEventListener('click',event=>{
   const button = event.target.closest('button,a');
   if (!button || !catalog) return;
   const {mood,select,like:favorite,play:seconds} = button.dataset;
+  if(button.id==='story')return story();
+  if(button.id==='calendar'){
+    const now=new Date();
+    month=new Date(now.getFullYear(),now.getMonth(),1);selected=dateKey(now);return calendar();
+  }
+  if(button.id==='version'){alternate=true;return play(0);}
   if(button.id==='share') return share();
   if (seconds !== undefined) {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
+    if(button.classList.contains('start'))alternate=false;
     play(Number(seconds));
   } else if (favorite !== undefined) {
     const id = Number(favorite);
@@ -501,6 +514,7 @@ get('app').addEventListener('click',event=>{
 });
 
 window.onpopstate = () => {
+  alternate=false;
   stopPlayer();
   view = history.state?.screen ? history.state : {screen:'home',page:0};
   if (catalog) render();
@@ -530,5 +544,150 @@ async function initialize() {
     get('status').textContent = tr('목록을 불러오지 못했어요. 새로고침해 주세요.','Could not load the catalog. Please refresh.');
   }
 }
+
+// Alternate performances are independent videos, with their own timeline.
+const recordings = {
+  0:['HfPE3cgYyco','Krystian Zimerman · Seiji Ozawa'],
+  1:['cb8QPgQHsag','Grigory Sokolov'],
+  2:['ujlhmg5IpRI','Arthur Rubinstein'],
+  3:['CcrrXHnN5uU','American Baroque'],
+  4:['97_VJve7UVc','Seong-Jin Cho'],
+  5:['vCHREyE5GzQ','Leonard Bernstein · Wiener Philharmoniker'],
+  6:['7E_Nzh2gG6Y','Herbert von Karajan · Berliner Philharmoniker'],
+  7:['YGRO05WcNDk','Arthur Rubinstein'],
+  8:['Rq_MTH06-zY','Krystian Zimerman · Seiji Ozawa'],
+  68:['CvglW3KNSsQ','HAUSER']
+};
+let alternate = false;
+function performanceOf(track) {
+  if(!alternate || !recordings[track.id]) return track;
+  return {...track,video:recordings[track.id][0],start:0,end:null,highlight:0};
+}
+const dialog = get('sheet');
+let imageURL;
+dialog.onclose=()=>{
+  if(imageURL) URL.revokeObjectURL(imageURL);
+  imageURL=null;
+  dialog.replaceChildren();
+};
+function sheet(heading,body) {
+  dialog.innerHTML='<div class="line"><strong id="sheetTitle">'+heading+'</strong><button data-action="close" aria-label="'+tr('닫기','Close')+'">×</button></div>'+body;
+  if(!dialog.open) dialog.showModal();
+}
+function storyCanvas(track,mood) {
+  const card=document.createElement('canvas');
+  card.width=1080;card.height=1920;
+  const ctx=card.getContext('2d');
+  const tone=colors[mood?.[0] ?? Number(track.tags[0])];
+  const bg=ctx.createLinearGradient(0,0,480,1920);
+  bg.addColorStop(0,'#fffaf2'); bg.addColorStop(.57,tone); bg.addColorStop(1,'#fff3e6');
+  ctx.fillStyle=bg;ctx.fillRect(0,0,1080,1920);
+  const orb=ctx.createRadialGradient(440,720,15,540,845,295);
+  orb.addColorStop(0,'#ffffffed');orb.addColorStop(.75,tone);orb.addColorStop(1,'#ffffff73');
+  ctx.fillStyle=orb;ctx.beginPath();ctx.arc(540,845,295,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#69384645';ctx.lineWidth=2;
+  for(let i=0;i<21;i++){
+    ctx.beginPath();ctx.moveTo(-10,960+i*10);
+    ctx.bezierCurveTo(380,630+i*22,750,1260-i*19,1090,840+i*10);ctx.stroke();
+  }
+  ctx.textAlign='center';ctx.fillStyle='#482837';
+  function line(value,y,size,font='serif'){
+    ctx.font=size+'px '+font;
+    ctx.fillText(value,540,y,940);
+  }
+  const words=mood ? tr(mood[1],mood[2]).split('/') : [tr('마음에 담은 음악','A piece I love')];
+  words.forEach((s,i)=>line(s,355+95*i,78));
+  line(label(track),1280,46,'sans-serif');
+  const parts=title(track).split(' · ');
+  parts.forEach((s,i)=>line(s,1390+82*i,70));
+  ctx.font='italic bold 56px Georgia,serif';ctx.fillText('classic.rec.',540,1660);
+  return card;
+}
+function story(){
+  const card=storyCanvas(tracks[view.id],catalog.moods[view.mood]);
+  sheet(tr('스토리 카드','Story card'),'<div id="art"></div><div id="exports" class="actions"></div>');
+  const host=get('art');
+  host.append(card);
+  card.toBlob(blob=>{
+    if(host!==get('art')) return;
+    if(!blob){get('exports').textContent=tr('이미지를 만들지 못했어요.','Image unavailable.');return;}
+    imageURL=URL.createObjectURL(blob);
+    const actions=get('exports');
+    actions.innerHTML='<a download="classic-rec.png" href="'+imageURL+'">'+tr('PNG 저장','Save PNG')+'</a>';
+    if(typeof File==='undefined') return;
+    const data={files:[new File([blob],'classic-rec.png',{type:'image/png'})]};
+    if(navigator.share && navigator.canShare?.(data)){
+      const button=document.createElement('button');
+      button.textContent=tr('이미지 공유','Share image');
+      button.onclick=async()=>{try{await navigator.share(data)}catch(e){
+        if(e.name!=='AbortError') button.textContent=tr('PNG 저장을 이용해 주세요','Use Save PNG');
+      }};
+      actions.append(button);
+    }
+  },'image/png');
+}
+
+const journalKey='classicRec.journal';
+const dateKey=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+let month,selected;
+function writeJournal(key,value){
+  try{localStorage.setItem(key,JSON.stringify(value));return true}
+  catch{alert(tr('이 브라우저에 저장할 수 없어요.','Browser storage unavailable.'));return false}
+}
+function rememberMood(mood,id){
+  if(!catalog.moods[mood] || !tracks[id] || !read(journalKey+'.enabled',false)) return;
+  const data=read(journalKey,{}), day=dateKey(new Date());
+  const rows=data[day]||[];
+  data[day]=[[mood,id],...rows.filter(([m,t])=>m!==mood||t!==id)];
+  writeJournal(journalKey,data);
+}
+function calendar(){
+  const data=read(journalKey,{}),enabled=read(journalKey+'.enabled',false);
+  const y=month.getFullYear(),m=month.getMonth();
+  const today=dateKey(new Date());
+  let cells=tr('일월화수목금토','SMTWTFS').split('').map(s=>'<small>'+s+'</small>').join('')+
+    '<span></span>'.repeat(month.getDay());
+  for(let d=1;d<=new Date(y,m+1,0).getDate();d++){
+    const key=dateKey(new Date(y,m,d)),rows=data[key]||[];
+    const mood=catalog.moods[rows[0]?.[0]];
+    cells+='<button data-date="'+key+'" aria-pressed="'+(key===selected)+'" style="background:'+(mood?colors[mood[0]]:'transparent')+'" '+(rows.length?'':'disabled')+'>'+d+'</button>';
+  }
+  const rows=data[selected]||[];
+  sheet(tr('나의 감정 달력','Mood calendar'),
+    '<label><input type="checkbox" id="record" '+(enabled?'checked':'')+'> '+tr('기분과 추천곡 기록하기','Remember moods and pieces')+'</label>'+
+    '<p>'+tr('선택한 기분과 추천곡은 이 브라우저에만 저장돼요.','Selections stay in this browser only.')+'</p>'+
+    '<div class="line"><button data-action="prev" aria-label="'+tr('이전 달','Previous month')+'">‹</button>'+
+    month.toLocaleDateString(tr('ko-KR','en-US'),{year:'numeric',month:'long'})+
+    '<button data-action="next" aria-label="'+tr('다음 달','Next month')+'" '+(dateKey(month).slice(0,7)>=today.slice(0,7)?'disabled':'')+'>›</button></div>'+
+    '<div class="days">'+cells+'</div>'+
+    (rows.length?'<small>'+selected+'</small>'+rows.map(([a,b])=>{
+      const mood=catalog.moods[a],track=tracks[b];
+      return mood&&track?'<button class="entry" data-entry="'+a+','+b+'">'+tr(mood[1],mood[2]).replaceAll('/',' ')+'<br><small>'+label(track)+' · '+title(track)+'</small></button>':'';
+    }).join(''):'<p>'+tr('색이 있는 날짜를 눌러 기록을 열어보세요.','Tap a colored date to revisit a piece.')+'</p>')+
+    (Object.keys(data).length?'<button data-action="erase">'+tr('기록 전체 삭제','Clear history')+'</button>':''));
+}
+dialog.onchange=e=>{
+  if(e.target.id==='record'&&!writeJournal(journalKey+'.enabled',e.target.checked)) calendar();
+};
+dialog.onclick=e=>{
+  const b=e.target.closest('button');
+  if(!b)return;
+  const {action,date,entry}=b.dataset;
+  if(action==='close')return dialog.close();
+  if(entry){
+    const [mood,id]=entry.split(',').map(Number);
+    dialog.close();
+    return navigate({screen:'music',mood,id,ids:[...new Set([id,...picks(mood)])].slice(0,3)});
+  }
+  if(date)selected=date;
+  if(action==='prev'||action==='next'){
+    month=new Date(month.getFullYear(),month.getMonth()+(action==='prev'?-1:1),1);
+    selected='';
+  }
+  if(action==='erase'&&confirm(tr('모든 감정 기록을 지울까요?','Delete all mood history?')))writeJournal(journalKey,{});
+  calendar();
+};
+
 initialize();
+
 
