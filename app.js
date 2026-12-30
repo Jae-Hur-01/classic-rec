@@ -306,7 +306,7 @@ function renderHome() {
   const bubbles = catalog.moods.slice(offset,offset+6).map(([theme,ko,en],i) =>
     '<button class="orb" data-mood="'+(offset+i)+'" style="--c:'+colors[theme]+'">'+
     tr(ko,en).split('/').map(line=>'<span>'+line+'</span>').join(' ')+'</button>');
-  get('content').innerHTML = '<div class="intro">'+tr('기분을 고르면, 어울리는 클래식 세 곡을 골라드려요.','Pick a mood for three classical pieces.')+'</div><div class="grid">'+bubbles.join('')+'</div><footer><button id="moods">'+
+  get('content').innerHTML = '<div class="grid">'+bubbles.join('')+'</div><footer><button id="moods">'+
     shuffle+' '+tr('다른 기분 보기','More moods')+'</button><button id="calendar">'+tr('감정 달력','Calendar')+'</button></footer>';
 }
 
